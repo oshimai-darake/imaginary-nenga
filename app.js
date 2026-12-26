@@ -270,7 +270,7 @@ const EL_NAMES = { art: "イラスト", to: "宛名", greet: "賀正のことば
 const EL_BASE = { to: 34, greet: 74, epi: 38, from: 32 };
 function defaultEditor() {
   return {
-    layout: 1, sel: "greet", img: null, imgUrl: "",
+    layout: 1, sel: "greet", img: null, imgUrl: "", cropConfirmed: false,
     art: { x: 0, y: 0, s: 1 },
     to: { x: 30, y: 980, s: 1, font: "gothic", color: "#8a6d4f" },
     greet: { x: 30, y: 1020, s: 1, font: "mincho", color: "#8f2d26" },
@@ -316,7 +316,7 @@ function makeView() {
       const bmp = await createImageBitmap(f);
       if (E.imgUrl) URL.revokeObjectURL(E.imgUrl);
       E.img = bmp; E.imgUrl = URL.createObjectURL(f);
-      E.art = { x: 0, y: 0, s: 1 }; E.sel = "art";
+      E.art = { x: 0, y: 0, s: 1 }; E.sel = "art"; E.cropConfirmed = false;
       makeView();
     } catch { toast("その画像は読み込めなかったみたい。PNGやJPEGで試してね。"); }
   });
@@ -330,10 +330,16 @@ function makeView() {
   const lr = LAYOUTS[E.layout].r;
   artwrap.style.left = lr[0] * 100 + "%"; artwrap.style.top = lr[1] * 100 + "%";
   artwrap.style.width = lr[2] * 100 + "%"; artwrap.style.height = lr[3] * 100 + "%";
+  const editingCrop = !!E.img && !E.cropConfirmed;
+  artwrap.classList.toggle("editing", editingCrop);
+  safe.classList.toggle("editing", editingCrop);
   if (E.img) {
-    const img = el("img"); img.src = E.imgUrl; img.alt = "";
-    img.id = "art-img";
-    artwrap.appendChild(img);
+    const full = el("img", "art-full"); full.src = E.imgUrl; full.alt = "";
+    artwrap.appendChild(full);
+    const clip = el("div", "art-clip");
+    const img = el("img", "art-img"); img.src = E.imgUrl; img.alt = "";
+    clip.appendChild(img);
+    artwrap.appendChild(clip);
   } else {
     artwrap.appendChild(el("div", "artplaceholder", "イラスト"));
   }
@@ -347,6 +353,16 @@ function makeView() {
   card.appendChild(safe);
   appEl.appendChild(card);
   appEl.appendChild(el("p", "small center", "文字もイラストも指で動かして、2本指で拡大縮小。赤い破線はネプリで切れないための目安で、保存画像には入らないよ。"));
+  if (E.img) {
+    appEl.appendChild(el("p", "small center", E.cropConfirmed
+      ? "切り抜きは確定済みだよ。やり直すと、イラスト全体がまた見えるようになるよ。"
+      : "薄く見えている部分も含めて、イラスト全体を表示してるよ。枠の中に入れたい場所へ動かしてね。確定するまで切り抜かれないよ。"));
+    const cropBtn = el("button", E.cropConfirmed ? "btn" : "btn primary",
+      E.cropConfirmed ? "切り抜きをやり直す（全体を表示）" : "この位置で切り抜きを確定する");
+    cropBtn.type = "button";
+    cropBtn.addEventListener("click", () => { E.cropConfirmed = !E.cropConfirmed; E.sel = "art"; makeView(); });
+    appEl.appendChild(cropBtn);
+  }
 
   const warn = el("div");
   appEl.appendChild(warn);
@@ -370,7 +386,7 @@ function makeView() {
     mini.appendChild(inner);
     b.appendChild(mini); b.appendChild(document.createTextNode(String(i + 1)));
     b.title = l.name;
-    b.addEventListener("click", () => { E.layout = i; makeView(); });
+    b.addEventListener("click", () => { E.layout = i; E.cropConfirmed = false; makeView(); });
     layouts.appendChild(b);
   });
   layoutLabel.appendChild(layouts);
@@ -470,9 +486,18 @@ function makeView() {
   function applyEditor(syncPicker) {
     const w = card.clientWidth || 330;
     card.style.setProperty("--u", w / 1000 + "px");
-    const img = document.getElementById("art-img");
-    if (img) img.style.transform = "translate(" + E.art.x * w / 1000 + "px," + E.art.y * w / 1000 + "px) scale(" + E.art.s + ")";
-    artwrap.style.outline = E.sel === "art" ? "2px dashed #b7372f" : "none";
+    if (E.img) {
+      const fw = artwrap.clientWidth || lr[2] * SAFE.w / 1000 * w;
+      const fh = artwrap.clientHeight || lr[3] * SAFE.h / 1000 * w;
+      const cover = Math.max(fw / E.img.width, fh / E.img.height) * E.art.s;
+      const dw = E.img.width * cover, dh = E.img.height * cover;
+      artwrap.querySelectorAll(".art-full,.art-img").forEach((img) => {
+        img.style.width = dw + "px"; img.style.height = dh + "px";
+        img.style.left = (fw - dw) / 2 + E.art.x * w / 1000 + "px";
+        img.style.top = (fh - dh) / 2 + E.art.y * w / 1000 + "px";
+      });
+    }
+    artwrap.style.outline = (E.sel === "art" || (E.img && !E.cropConfirmed)) ? "2px dashed #b7372f" : "none";
     ["to", "greet", "epi", "from"].forEach((k) => {
       const n = safe.querySelector('[data-el="' + k + '"]');
       if (!n) return;
@@ -601,6 +626,7 @@ function canvasBlob(canvas, type, quality) {
 }
 async function submitCard(btn, warn) {
   if (!E.img) { toast("先にイラストを選んでね。"); return; }
+  if (!E.cropConfirmed) { toast("先に「この位置で切り抜きを確定する」を押してね。"); return; }
   if (!E.name.trim()) { toast("ラジオネームを入れてね。"); return; }
   if (!E.declared) { toast("自作のAI生成画像のチェックを入れてね。"); return; }
   const msgs = window.__editorWarn ? window.__editorWarn() : [];
