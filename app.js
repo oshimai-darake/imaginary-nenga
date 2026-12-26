@@ -355,7 +355,14 @@ function makeView() {
   const smaller = el("button", null, "− 小さく"); smaller.type = "button";
   const bigger = el("button", null, "＋ 大きく"); bigger.type = "button";
   const reset = el("button", null, "位置リセット"); reset.type = "button";
-  tool.appendChild(selName); tool.appendChild(smaller); tool.appendChild(bigger); tool.appendChild(reset);
+  const toDir = el("button", null, "宛名：" + (E.to.vertical ? "縦書き" : "横書き")); toDir.type = "button";
+  toDir.title = "宛名の縦書き・横書きを切り替える";
+  toDir.addEventListener("click", () => {
+    E.to.vertical = !E.to.vertical; E.moved.to = true;
+    toDir.textContent = "宛名：" + (E.to.vertical ? "縦書き" : "横書き");
+    applyEditor();
+  });
+  tool.appendChild(selName); tool.appendChild(smaller); tool.appendChild(bigger); tool.appendChild(toDir); tool.appendChild(reset);
   appEl.appendChild(tool);
 
   const layoutLabel = el("div", "field"); layoutLabel.appendChild(el("label", null, "画像切り抜き（8種）"));
@@ -383,25 +390,6 @@ function makeView() {
   appEl.appendChild(layoutLabel);
 
   // フォントと色（文字要素のみ）
-  const dirField = el("div", "field"); dirField.appendChild(el("label", null, "文字の向き"));
-  const dirBtn = el("button", "btn", "選択中の文字を縦書きにする"); dirBtn.type = "button"; dirBtn.id = "dir-btn";
-  dirBtn.addEventListener("click", () => {
-    if (E.sel === "art") { toast("先に文字を選んでね。"); return; }
-    E[E.sel].vertical = !E[E.sel].vertical;
-    E.moved[E.sel] = true;
-    applyEditor();
-  });
-  dirField.appendChild(dirBtn);
-  const dirAllBtn = el("button", "btn", "全部の文字をまとめて縦書き・横書き切替"); dirAllBtn.type = "button";
-  dirAllBtn.addEventListener("click", () => {
-    const toVertical = !["to", "greet", "epi", "from"].every((k) => E[k].vertical);
-    ["to", "greet", "epi", "from"].forEach((k) => { E[k].vertical = toVertical; E.moved[k] = true; });
-    toast(toVertical ? "全部の文字を縦書きにしたよ。" : "全部の文字を横書きにしたよ。");
-    applyEditor();
-  });
-  dirField.appendChild(dirAllBtn);
-  appEl.appendChild(dirField);
-
   const fontField = el("div", "field"); fontField.appendChild(el("label", null, "フォント"));
   const fonts = el("div", "fonts");
   Object.entries(FONTS).forEach(([k, f]) => {
@@ -439,9 +427,24 @@ function makeView() {
   appEl.appendChild(colorField);
 
   // 入力欄
-  function textField(label, value, max, onInput, area) {
+  function textField(label, value, max, onInput, area, key) {
     const f = el("div", "field");
-    f.appendChild(el("label", null, label));
+    const head = el("div", "field-head");
+    head.appendChild(el("label", null, label));
+    if (key) {
+      const tg = el("button", "dir-toggle", E[key].vertical ? "縦書き" : "横書き");
+      tg.type = "button"; tg.title = "縦書き・横書きを切り替える";
+      tg.addEventListener("click", () => {
+        E[key].vertical = !E[key].vertical;
+        E.moved[key] = true;
+        tg.textContent = E[key].vertical ? "縦書き" : "横書き";
+        tg.classList.toggle("on", E[key].vertical);
+        applyEditor();
+      });
+      tg.classList.toggle("on", E[key].vertical);
+      head.appendChild(tg);
+    }
+    f.appendChild(head);
     const input = el(area ? "textarea" : "input", "input");
     if (!area) input.type = "text";
     input.maxLength = max; input.value = value;
@@ -451,9 +454,9 @@ function makeView() {
     appEl.appendChild(f);
     return input;
   }
-  textField("賀正のことば", E.greetText, 20, (v) => { E.greetText = v; syncText("greet", v); });
-  textField("マブダチメモリー（任意）", E.epiText, 200, (v) => { E.epiText = v; syncText("epi", v); }, true);
-  textField("ラジオネーム", E.name, 20, (v) => { E.name = v; syncText("from", "ラジオネーム：" + v); });
+  textField("賀正のことば", E.greetText, 20, (v) => { E.greetText = v; syncText("greet", v); }, false, "greet");
+  textField("マブダチメモリー（任意）", E.epiText, 200, (v) => { E.epiText = v; syncText("epi", v); }, true, "epi");
+  textField("ラジオネーム", E.name, 20, (v) => { E.name = v; syncText("from", "ラジオネーム：" + v); }, false, "from");
 
   const check = el("label", "check");
   const cb = el("input"); cb.type = "checkbox"; cb.checked = E.declared;
@@ -525,9 +528,6 @@ function makeView() {
       n.classList.toggle("sel", E.sel === k);
     });
     selName.textContent = "選択中：" + EL_NAMES[E.sel];
-    const db = document.getElementById("dir-btn");
-    if (db) db.textContent = E.sel === "art" ? "文字を選ぶと縦書きにできるよ"
-      : "「" + EL_NAMES[E.sel] + "」を" + (E[E.sel].vertical ? "横書き" : "縦書き") + "にする";
     document.querySelectorAll("[data-font]").forEach((b) => b.classList.toggle("on", E.sel !== "art" && E[E.sel].font === b.dataset.font));
     document.querySelectorAll("[data-color]").forEach((b) => b.classList.toggle("on", E.sel !== "art" && E[E.sel].color === b.dataset.color));
     if (syncPicker !== false && E.sel !== "art") free.value = E[E.sel].color;

@@ -10,7 +10,7 @@ h1{font-size:24px;margin:8px 0}h2{font-size:18px;margin:22px 0 8px}
 .center{text-align:center}.muted{color:var(--muted)}
 .chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:12px 0}
 .chip{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:#fff}
-.btn{display:block;width:100%;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:13px;font:inherit;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;margin:8px 0}
+.btn{display:block;width:100%;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:9px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none;margin:6px 0}
 .btn.primary{background:var(--red);border-color:var(--red);color:#fff}
 .btn.green{background:var(--green);border-color:var(--green);color:#fff}
 .btn:disabled{opacity:.5;cursor:default}
@@ -98,3 +98,7 @@ textarea.input{min-height:76px;resize:vertical}
 .floating-holder .card{box-shadow:none}
 .confirm-img{display:block;width:min(340px,92vw);margin:14px auto;border:1px solid #cbbfae;border-radius:4px;box-shadow:0 10px 24px rgba(90,40,20,.18)}
 .layouts button{font-size:12px}
+
+.field-head{display:flex;align-items:center;gap:8px}
+.dir-toggle{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:999px;padding:2px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.dir-toggle.on{background:var(--red);border-color:var(--red);color:#fff}
