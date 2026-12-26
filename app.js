@@ -517,8 +517,8 @@ function makeView() {
     ["to", "greet", "epi", "from"].forEach((k) => {
       const n = safe.querySelector('[data-el="' + k + '"]');
       if (!n) return;
-      n.style.left = (SAFE.x + E[k].x) / 10 + "%";
-      n.style.top = (SAFE.y + E[k].y) / 14.8 + "%";
+      n.style.left = E[k].x / SAFE.w * 100 + "%";
+      n.style.top = E[k].y / SAFE.h * 100 + "%";
       n.style.fontSize = "calc(" + EL_BASE[k] * E[k].s + " * var(--u))";
       n.style.fontFamily = fontCss(E[k].font);
       n.style.color = E[k].color;
