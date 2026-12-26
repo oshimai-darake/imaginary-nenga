@@ -533,7 +533,6 @@ function makeView() {
     document.querySelectorAll("[data-color]").forEach((b) => b.classList.toggle("on", E.sel !== "art" && E[E.sel].color === b.dataset.color));
     if (syncPicker !== false && E.sel !== "art") free.value = E[E.sel].color;
     checkWarnings();
-    if (window.__updateFloatingPreview) requestAnimationFrame(window.__updateFloatingPreview);
   }
   window.__applyEditor = applyEditor;
 
@@ -570,37 +569,10 @@ function makeView() {
   function dist(p) { const v = [...p.values()]; return Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); }
   attach(artwrap, "art");
   safe.querySelectorAll(".el").forEach((n) => attach(n, n.dataset.el));
-  setupFloatingPreview(card);
   Object.values(E).forEach((v) => { if (v && v.font) loadFont(v.font); });
   requestAnimationFrame(() => applyEditor());
 }
 
-let floatingPreview = null;
-function setupFloatingPreview(card) {
-  if (floatingPreview) floatingPreview.remove();
-  const box = el("div", "floating-preview");
-  box.appendChild(el("div", "floating-label", "仕上がり"));
-  const holder = el("div", "floating-holder");
-  box.appendChild(holder);
-  box.addEventListener("click", () => card.scrollIntoView({ behavior: "smooth", block: "center" }));
-  document.body.appendChild(box);
-  floatingPreview = box;
-  const update = () => {
-    const clone = card.cloneNode(true);
-    clone.removeAttribute("id");
-    clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
-    clone.style.width = "104px"; clone.style.margin = "0";
-    clone.style.setProperty("--u", 104 / 1000 + "px");
-    clear(holder); holder.appendChild(clone);
-  };
-  window.__updateFloatingPreview = update;
-  update();
-  const io = new IntersectionObserver((entries) => {
-    box.classList.toggle("show", !entries[0].isIntersecting && entries[0].boundingClientRect.top < 0);
-  }, { threshold: 0.05 });
-  io.observe(card);
-  window.__floatingObserver = io;
-}
 function editorWarnings(card, safe) {
   const msgs = [];
   if (!card || !safe || !card.clientWidth) return msgs;
@@ -699,7 +671,6 @@ function validateEditor() {
 /* ---------------- 完成確認（投稿前） ---------------- */
 async function confirmView() {
   window.onbeforeunload = null;
-  if (floatingPreview) { floatingPreview.remove(); floatingPreview = null; }
   loadingView("完成イメージを作ってるよ…");
   try {
     await Promise.all(["to", "greet", "epi", "from"].map((k) => loadFont(E[k].font)));
@@ -1118,8 +1089,6 @@ async function adminSettings(client, content, refreshAll) {
 
 /* ---------------- ルーティング ---------------- */
 async function route() {
-  if (floatingPreview) { floatingPreview.remove(); floatingPreview = null; }
-  if (window.__floatingObserver) { window.__floatingObserver.disconnect(); window.__floatingObserver = null; }
   const hash = location.hash || "#/";
   const name = hash.replace("#/", "").split("?")[0] || "home";
   tabbarEl.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.route === name));
