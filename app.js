@@ -447,6 +447,7 @@ function makeView() {
     f.appendChild(head);
     const input = el(area ? "textarea" : "input", "input");
     if (!area) input.type = "text";
+    if (area) { input.rows = 4; input.setAttribute("enterkeyhint", "enter"); }
     input.maxLength = max; input.value = value;
     const count = el("div", "count", value.length + "/" + max);
     input.addEventListener("input", () => { count.textContent = input.value.length + "/" + max; onInput(input.value); });
@@ -523,7 +524,7 @@ function makeView() {
       n.style.color = E[k].color;
       n.style.writingMode = E[k].vertical ? "vertical-rl" : "horizontal-tb";
       n.style.textOrientation = E[k].vertical ? "upright" : "mixed";
-      n.style.whiteSpace = E[k].vertical ? "normal" : "nowrap";
+      n.style.whiteSpace = k === "epi" ? "pre-wrap" : (E[k].vertical ? "normal" : "nowrap");
       n.style.maxHeight = E[k].vertical ? "72%" : "none";
       n.classList.toggle("sel", E.sel === k);
     });
