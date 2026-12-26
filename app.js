@@ -1,6 +1,6 @@
 "use strict";
 /* イマジナリー年賀 フロントエンド
-   - 一般機能は匿名ユーザー専用RPCのみ。管理者は別クライアント＋sessionStorage。
+   - 一般機能は認証なし（登録・ログイン不要）。管理者だけ別クライアント＋sessionStorageでログイン。
    - ユーザー入力は textContent / DOM生成のみで描画する。
    - 内部IDやトークンを console に出さない。 */
 const CFG = window.ZETAPPLE_CONFIG;
@@ -10,7 +10,7 @@ const toastRoot = document.getElementById("toast-root");
 const BUCKET = "mabudachi-nengajo";
 
 const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.publishableKey, {
-  auth: { storageKey: "imaginary-nengajo-auth", persistSession: true, autoRefreshToken: true },
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 });
 let adminSb = null;
 function getAdminSb() {
@@ -85,42 +85,6 @@ function renderTurnstile(container, onToken) {
   };
 }
 
-/* ---------------- 認証 ---------------- */
-let currentUser = null;
-async function ensureSession() {
-  const { data } = await sb.auth.getSession();
-  currentUser = data && data.session ? data.session.user : null;
-  return currentUser;
-}
-function startView(nextHash) {
-  clear(appEl);
-  const box = el("div", "state-box");
-  box.appendChild(el("h1", null, "イマジナリー年賀"));
-  box.appendChild(el("p", "lead", "みんながマブダチ宛に書いた年賀状が、元旦の朝9時に束で届くよ。登録はいらない。匿名のまま使えるよ。"));
-  const tsBox = el("div", "turnstile-box");
-  box.appendChild(tsBox);
-  const btn = el("button", "btn primary", "はじめる"); btn.type = "button";
-  const ts = renderTurnstile(tsBox);
-  btn.addEventListener("click", async () => {
-    btn.disabled = true; btn.textContent = "準備してるよ…";
-    try {
-      const options = ts.token ? { captchaToken: ts.token } : {};
-      const { data, error } = await sb.auth.signInAnonymously({ options });
-      if (error) throw error;
-      currentUser = data.user;
-      if (nextHash && location.hash !== nextHash) location.hash = nextHash;
-      else route();
-    } catch {
-      ts.reset();
-      btn.disabled = false; btn.textContent = "はじめる";
-      toast("はじめられなかったみたい。少し待って試してね。");
-    }
-  });
-  box.appendChild(btn);
-  box.appendChild(el("p", "small", "匿名アカウントはこのブラウザにだけ保存されるよ。"));
-  appEl.appendChild(box);
-  footerLinks(appEl);
-}
 function footerLinks(parent) {
   const links = el("div", "footer-links");
   const terms = el("a", null, "利用規約"); terms.href = "#/terms";
@@ -149,18 +113,23 @@ async function homeView() {
     appEl.appendChild(center);
   } else if (st && st.delivered) {
     center.appendChild(el("h1", null, "年賀状が届いてます"));
-    center.appendChild(el("p", "lead", "束がポストに入ってるよ。一枚ずつめくってね。三が日まで見られるよ。"));
+    center.appendChild(el("p", "lead", "束がポストに入ってるよ。一枚ずつめくってね。サイトで見られるのは三が日までだけど、保存・印刷した年賀状はその後も手元に残るよ。"));
     appEl.appendChild(center);
-    const a = el("a", "btn primary", "ポストを開けて束をめくる"); a.href = "#/bundle";
+    const a = el("a", "btn primary", "ポストを開けて年賀状の束をめくる"); a.href = "#/bundle";
     appEl.appendChild(a);
   } else {
-    center.appendChild(el("h1", null, "年賀状が届いてます"));
-    center.appendChild(el("p", "lead", "みんながマブダチ宛に書いた年賀状が、元旦の朝9時に束で届きます。中身は配達まで見られません。"));
+    center.appendChild(el("h1", null, "イマジナリー年賀"));
+    center.appendChild(el("p", "lead", "みんながマブダチ宛に書いた年賀状が、元旦の朝9時に束でどっさり届くよ。年賀状を書かなくても受け取れるよ。登録もログインもいらないよ。"));
     appEl.appendChild(center);
+    const schedule = el("div", "schedule-box");
+    schedule.appendChild(el("div", null, "投稿締切：12月30日 23:59"));
+    schedule.appendChild(el("div", null, "配達：1月1日 朝9時（全員分が束で届くよ）"));
+    schedule.appendChild(el("div", null, "閲覧：三が日まで。保存・印刷した年賀状は、その後も手元に残るよ"));
+    appEl.appendChild(schedule);
     if (!st || st.accepting) {
       const a = el("a", "btn primary", "年賀状をつくって投函する"); a.href = "#/make";
       appEl.appendChild(a);
-      appEl.appendChild(el("p", "small center", "何枚でも投稿できるよ。書かなくても、元旦にポストを開けられるよ。"));
+      appEl.appendChild(el("p", "small center", "何枚でも投稿できるよ。もちろん、書かずに受け取るだけでも大丈夫。"));
     } else {
       appEl.appendChild(el("p", "lead center", "投稿の受付は終わりました。元旦の朝9時、ポストを開けてね。"));
     }
@@ -181,6 +150,7 @@ function termsView() {
     "個人情報（本名、住所、電話番号、メールアドレスなど）を年賀状やラジオネームに書かないでください。",
     "投稿した年賀状は、審査を通ったものだけが、2027年1月1日朝9時から1月3日23時59分まで、束として全員に配達されます。",
     "配達された年賀状は、受け取った人が画像を保存してネットプリントに使うことができます。投稿する際は、その利用に同意したものとします。",
+    "サイトでの閲覧は三が日までですが、受け取った人が保存・印刷した年賀状は、その後も受信者の手元に残ります。",
     "投稿データと画像は三が日まで保存し、その後、運営者が削除します。",
     "不適切な内容、他者の権利を侵害する内容は、審査で却下したり、配達後に非表示にしたりすることがあります。",
     "控えコードをなくすと、審査状態の確認や取り消しができなくなります。コードはスクリーンショットなどで保存してください。",
@@ -649,10 +619,10 @@ async function submitCard(btn, warn) {
     if (!printBlob || printBlob.size > 2097152) throw new Error("print too large");
 
     receipt = await rpc("mabudachi_reserve");
-    const uid = currentUser.id, id = receipt.id;
-    const up1 = await sb.storage.from(BUCKET).upload(uid + "/" + id + "/display.webp", displayBlob, { contentType: displayBlob.type, upsert: false });
+    const id = receipt.id;
+    const up1 = await sb.storage.from(BUCKET).upload(id + "/display.webp", displayBlob, { contentType: displayBlob.type, upsert: false });
     if (up1.error) throw up1.error;
-    const up2 = await sb.storage.from(BUCKET).upload(uid + "/" + id + "/print.jpg", printBlob, { contentType: "image/jpeg", upsert: false });
+    const up2 = await sb.storage.from(BUCKET).upload(id + "/print.jpg", printBlob, { contentType: "image/jpeg", upsert: false });
     if (up2.error) throw up2.error;
     await rpc("mabudachi_submit", {
       p_id: id,
@@ -1024,8 +994,6 @@ async function route() {
   tabbarEl.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.route === name));
   if (name === "admin") { adminView(); return; }
   if (name === "terms") { termsView(); return; }
-  const user = await ensureSession();
-  if (!user || !user.is_anonymous) { startView(hash); return; }
   if (name === "make") makeView();
   else if (name === "bundle") bundleView();
   else if (name === "receipt") receiptView();
