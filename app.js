@@ -687,7 +687,21 @@ function doneView(code) {
   appEl.appendChild(center);
   appEl.appendChild(el("p", "lead center", "控えコード（この画面で1回だけ表示）"));
   appEl.appendChild(el("div", "receipt-code", code));
-  appEl.appendChild(el("p", "lead center", "スクリーンショットで保存してね。審査状態の確認と取り消しに使うよ。"));
+  const copyBtn = el("button", "btn primary", "ワンタップで控えコードをコピー"); copyBtn.type = "button";
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      const ta = el("textarea"); ta.value = code; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch { /* コピーできない環境ではスクショ案内に任せる */ }
+      ta.remove();
+    }
+    copyBtn.textContent = "コピーしたよ";
+    toast("控えコードをコピーしたよ。メモなどに貼って保存してね。");
+  });
+  appEl.appendChild(copyBtn);
+  appEl.appendChild(el("p", "lead center", "コピーかスクリーンショットで保存してね。審査状態の確認と取り消しに使うよ。"));
   const again = el("button", "btn primary", "もう一枚つくる"); again.type = "button";
   again.addEventListener("click", () => {
     const keepImg = null;
