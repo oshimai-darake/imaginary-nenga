@@ -327,7 +327,7 @@ function makeView() {
     artwrap.appendChild(el("div", "artplaceholder", "イラスト"));
   }
   safe.appendChild(artwrap);
-  const texts = { to: "マブダチへ", greet: E.greetText, epi: E.epiText, from: "ラジオネーム：" + E.name };
+  const texts = { to: "マブダチへ", greet: E.greetText, epi: E.epiText, from: E.name };
   Object.keys(texts).forEach((k) => {
     const n = el("div", "el " + k, texts[k]);
     n.dataset.el = k;
@@ -427,7 +427,7 @@ function makeView() {
   appEl.appendChild(colorField);
 
   // 入力欄
-  function textField(label, value, max, onInput, area, key) {
+  function textField(label, value, max, onInput, area, key, rows) {
     const f = el("div", "field");
     const head = el("div", "field-head");
     head.appendChild(el("label", null, label));
@@ -447,7 +447,7 @@ function makeView() {
     f.appendChild(head);
     const input = el(area ? "textarea" : "input", "input");
     if (!area) input.type = "text";
-    if (area) { input.rows = 4; input.setAttribute("enterkeyhint", "enter"); }
+    if (area) { input.rows = rows || 4; input.setAttribute("enterkeyhint", "enter"); }
     input.maxLength = max; input.value = value;
     const count = el("div", "count", value.length + "/" + max);
     input.addEventListener("input", () => { count.textContent = input.value.length + "/" + max; onInput(input.value); });
@@ -455,9 +455,9 @@ function makeView() {
     appEl.appendChild(f);
     return input;
   }
-  textField("賀正のことば", E.greetText, 20, (v) => { E.greetText = v; syncText("greet", v); }, false, "greet");
+  textField("賀正のことば", E.greetText, 30, (v) => { E.greetText = v; syncText("greet", v); }, true, "greet", 2);
   textField("マブダチメモリー（任意）", E.epiText, 200, (v) => { E.epiText = v; syncText("epi", v); }, true, "epi");
-  textField("ラジオネーム", E.name, 20, (v) => { E.name = v; syncText("from", "ラジオネーム：" + v); }, false, "from");
+  textField("ラジオネーム", E.name, 20, (v) => { E.name = v; syncText("from", v || "（なまえ）"); }, false, "from");
 
   const check = el("label", "check");
   const cb = el("input"); cb.type = "checkbox"; cb.checked = E.declared;
@@ -524,8 +524,8 @@ function makeView() {
       n.style.color = E[k].color;
       n.style.writingMode = E[k].vertical ? "vertical-rl" : "horizontal-tb";
       n.style.textOrientation = E[k].vertical ? "upright" : "mixed";
-      n.style.whiteSpace = k === "epi" ? "pre-wrap" : (E[k].vertical ? "normal" : "nowrap");
-      n.style.maxHeight = E[k].vertical ? "72%" : "none";
+      n.style.whiteSpace = (k === "epi" || k === "greet") ? "pre" : (E[k].vertical ? "normal" : "nowrap");
+      n.style.maxHeight = "none";
       n.classList.toggle("sel", E.sel === k);
     });
     selName.textContent = "選択中：" + EL_NAMES[E.sel];
@@ -623,7 +623,7 @@ async function renderCard(outW) {
     ctx.drawImage(E.img, ax + (aw - dw) / 2 + E.art.x * k, ay + (ah - dh) / 2 + E.art.y * k, dw, dh);
     ctx.restore();
   }
-  const texts = { to: "マブダチへ", greet: E.greetText, epi: E.epiText, from: "ラジオネーム：" + E.name };
+  const texts = { to: "マブダチへ", greet: E.greetText, epi: E.epiText, from: E.name };
   for (const key of ["to", "greet", "epi", "from"]) {
     const t = texts[key];
     if (!t) continue;
@@ -635,22 +635,15 @@ async function renderCard(outW) {
     const x = (SAFE.x + st.x) * k, y = (SAFE.y + st.y) * k;
     if (st.vertical) {
       // 縦書き：上から下へ、改行・折り返しは左の列へ
-      const maxChars = key === "epi" ? Math.max(4, Math.floor(900 * st.s / EL_BASE[key])) : Infinity;
       let col = 0;
       String(t).split("\n").forEach((para) => {
-        const chars = Array.from(para);
-        for (let i = 0; i < chars.length; i += maxChars) {
-          chars.slice(i, i + maxChars).forEach((ch, j) => {
-            ctx.fillText(ch, x - col * size * 1.5, y + j * size * 1.15);
-          });
-          col++;
-        }
-        if (!chars.length) col++;
+        Array.from(para).forEach((ch, j) => {
+          ctx.fillText(ch, x - col * size * 1.5, y + j * size * 1.15);
+        });
+        col++;
       });
-    } else if (key === "epi") {
-      wrapText(ctx, t, 760 * st.s * k).forEach((line, i) => ctx.fillText(line, x, y + i * size * 1.5));
     } else {
-      ctx.fillText(t, x, y);
+      String(t).split("\n").forEach((line, i) => ctx.fillText(line, x, y + i * size * 1.5));
     }
   }
   ctx.restore();
