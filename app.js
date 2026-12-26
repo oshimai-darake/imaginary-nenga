@@ -229,6 +229,17 @@ const LAYOUTS = [
   { name: "下に小さめ", r: [0.08, 0.51, 0.62, 0.42] },
   { name: "四方余白", r: [0.08, 0.06, 0.84, 0.88] },
 ];
+// レイアウトごとのおすすめ文字配置（初期位置）。自分で動かした文字は上書きしない。
+const LAYOUT_TEXT = [
+  { to: [30, 40], greet: [30, 1050], epi: [30, 1160], from: [560, 1300] },   // 全面
+  { to: [30, 980], greet: [30, 1020], epi: [30, 1130], from: [560, 1300] }, // 下余白
+  { greet: [30, 40], to: [30, 180], epi: [30, 270], from: [560, 1300] },    // 上余白
+  { to: [30, 40], greet: [30, 1050], epi: [30, 1160], from: [620, 1300] },  // 右余白
+  { to: [30, 40], greet: [30, 1050], epi: [30, 1160], from: [560, 1300] },  // 左余白
+  { to: [30, 40], greet: [30, 1050], epi: [30, 1160], from: [560, 1300] },  // 両側余白
+  { greet: [30, 40], to: [30, 180], epi: [30, 270], from: [640, 1200] },    // 下に小さめ
+  { to: [30, 15], greet: [30, 1050], epi: [30, 1160], from: [560, 1305] },  // 四方余白
+];
 const FONTS = {
   mincho: { name: "明朝", family: "Shippori Mincho", weight: 700, google: "Shippori+Mincho:wght@700" },
   maru: { name: "丸ゴシック", family: "Zen Maru Gothic", weight: 700, google: "Zen+Maru+Gothic:wght@700" },
@@ -240,7 +251,7 @@ const EL_NAMES = { art: "イラスト", to: "宛名", greet: "賀正のことば
 const EL_BASE = { to: 34, greet: 74, epi: 38, from: 32 };
 function defaultEditor() {
   return {
-    layout: 1, sel: "greet", img: null, imgUrl: "", cropConfirmed: false,
+    layout: 1, sel: "greet", img: null, imgUrl: "", cropConfirmed: false, moved: {},
     art: { x: 0, y: 0, s: 1 },
     to: { x: 30, y: 980, s: 1, font: "gothic", color: "#8a6d4f" },
     greet: { x: 30, y: 1020, s: 1, font: "mincho", color: "#8f2d26" },
@@ -354,9 +365,16 @@ function makeView() {
     inner.style.left = l.r[0] * 100 + "%"; inner.style.top = l.r[1] * 100 + "%";
     inner.style.width = l.r[2] * 100 + "%"; inner.style.height = l.r[3] * 100 + "%";
     mini.appendChild(inner);
-    b.appendChild(mini); b.appendChild(document.createTextNode(String(i + 1)));
+    b.appendChild(mini); b.appendChild(document.createTextNode(l.name));
     b.title = l.name;
-    b.addEventListener("click", () => { E.layout = i; E.cropConfirmed = false; makeView(); });
+    b.addEventListener("click", () => {
+      E.layout = i; E.cropConfirmed = false;
+      const rec = LAYOUT_TEXT[i];
+      ["to", "greet", "epi", "from"].forEach((k) => {
+        if (!E.moved[k] && rec[k]) { E[k].x = rec[k][0]; E[k].y = rec[k][1]; }
+      });
+      makeView();
+    });
     layouts.appendChild(b);
   });
   layoutLabel.appendChild(layouts);
@@ -423,8 +441,11 @@ function makeView() {
   check.appendChild(document.createTextNode("アップロードする画像は、自作のAI生成画像です"));
   appEl.appendChild(check);
 
-  const submit = el("button", "btn primary", "ポストに投函する"); submit.type = "button";
-  submit.addEventListener("click", () => submitCard(submit, warn));
+  const submit = el("button", "btn primary", "完成を確認する"); submit.type = "button";
+  submit.addEventListener("click", () => {
+    if (!validateEditor()) return;
+    confirmView();
+  });
   appEl.appendChild(submit);
   appEl.appendChild(el("p", "small center", "審査を通った年賀状が、元旦の束に入ります。"));
 
@@ -445,8 +466,8 @@ function makeView() {
   }
   window.__editorWarn = checkWarnings;
 
-  smaller.addEventListener("click", () => { E[E.sel].s = Math.max(0.4, E[E.sel].s - 0.1); applyEditor(); });
-  bigger.addEventListener("click", () => { E[E.sel].s = Math.min(2.4, E[E.sel].s + 0.1); applyEditor(); });
+  smaller.addEventListener("click", () => { E[E.sel].s = Math.max(0.4, E[E.sel].s - 0.1); if (E.sel !== "art") E.moved[E.sel] = true; applyEditor(); });
+  bigger.addEventListener("click", () => { E[E.sel].s = Math.min(2.4, E[E.sel].s + 0.1); if (E.sel !== "art") E.moved[E.sel] = true; applyEditor(); });
   reset.addEventListener("click", () => {
     const keep = { layout: E.layout, img: E.img, imgUrl: E.imgUrl, greetText: E.greetText, epiText: E.epiText, name: E.name, declared: E.declared };
     E = Object.assign(defaultEditor(), keep);
@@ -483,6 +504,7 @@ function makeView() {
     document.querySelectorAll("[data-color]").forEach((b) => b.classList.toggle("on", E.sel !== "art" && E[E.sel].color === b.dataset.color));
     if (syncPicker !== false && E.sel !== "art") free.value = E[E.sel].color;
     checkWarnings();
+    if (window.__updateFloatingPreview) requestAnimationFrame(window.__updateFloatingPreview);
   }
   window.__applyEditor = applyEditor;
 
@@ -502,6 +524,7 @@ function makeView() {
       if (pts.size === 1) {
         E[key].x = start.x + (e.clientX - start.px) * scale;
         E[key].y = start.y + (e.clientY - start.py) * scale;
+        if (key !== "art") E.moved[key] = true;
       } else if (pts.size === 2 && start.d) {
         E[key].s = Math.max(0.4, Math.min(2.4, start.s * dist(pts) / start.d));
       }
@@ -518,10 +541,37 @@ function makeView() {
   function dist(p) { const v = [...p.values()]; return Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); }
   attach(artwrap, "art");
   safe.querySelectorAll(".el").forEach((n) => attach(n, n.dataset.el));
+  setupFloatingPreview(card);
   Object.values(E).forEach((v) => { if (v && v.font) loadFont(v.font); });
   requestAnimationFrame(() => applyEditor());
 }
 
+let floatingPreview = null;
+function setupFloatingPreview(card) {
+  if (floatingPreview) floatingPreview.remove();
+  const box = el("div", "floating-preview");
+  box.appendChild(el("div", "floating-label", "仕上がり"));
+  const holder = el("div", "floating-holder");
+  box.appendChild(holder);
+  box.addEventListener("click", () => card.scrollIntoView({ behavior: "smooth", block: "center" }));
+  document.body.appendChild(box);
+  floatingPreview = box;
+  const update = () => {
+    const clone = card.cloneNode(true);
+    clone.removeAttribute("id");
+    clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    clone.style.width = "104px"; clone.style.margin = "0";
+    clone.style.setProperty("--u", 104 / 1000 + "px");
+    clear(holder); holder.appendChild(clone);
+  };
+  window.__updateFloatingPreview = update;
+  update();
+  const io = new IntersectionObserver((entries) => {
+    box.classList.toggle("show", !entries[0].isIntersecting && entries[0].boundingClientRect.top < 0);
+  }, { threshold: 0.05 });
+  io.observe(card);
+  window.__floatingObserver = io;
+}
 function editorWarnings(card, safe) {
   const msgs = [];
   if (!card || !safe || !card.clientWidth) return msgs;
@@ -594,13 +644,48 @@ async function renderCard(outW) {
 function canvasBlob(canvas, type, quality) {
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
-async function submitCard(btn, warn) {
-  if (!E.img) { toast("先にイラストを選んでね。"); return; }
-  if (!E.cropConfirmed) { toast("先に「この位置で切り抜きを確定する」を押してね。"); return; }
-  if (!E.name.trim()) { toast("ラジオネームを入れてね。"); return; }
-  if (!E.declared) { toast("自作のAI生成画像のチェックを入れてね。"); return; }
+function validateEditor() {
+  if (!E.img) { toast("先にイラストを選んでね。"); return false; }
+  if (!E.cropConfirmed) { toast("先に「この位置で切り抜きを確定する」を押してね。"); return false; }
+  if (!E.name.trim()) { toast("ラジオネームを入れてね。"); return false; }
+  if (!E.declared) { toast("自作のAI生成画像のチェックを入れてね。"); return false; }
   const msgs = window.__editorWarn ? window.__editorWarn() : [];
-  if (msgs.length) { toast("安全余白の外に出てる文字があるよ。直してから投函してね。"); return; }
+  if (msgs.length) { toast("安全余白の外に出てる文字があるよ。直してから投函してね。"); return false; }
+  return true;
+}
+/* ---------------- 完成確認（投稿前） ---------------- */
+async function confirmView() {
+  if (floatingPreview) { floatingPreview.remove(); floatingPreview = null; }
+  loadingView("完成イメージを作ってるよ…");
+  try {
+    await Promise.all(["to", "greet", "epi", "from"].map((k) => loadFont(E[k].font)));
+    await document.fonts.ready;
+    const canvas = await renderCard(600);
+    const url = canvas.toDataURL("image/jpeg", 0.9);
+    clear(appEl);
+    appEl.appendChild(el("h1", null, "完成確認"));
+    appEl.appendChild(el("p", "lead", "この年賀状が、審査を通ったら元旦の束に入るよ。保存・印刷される大きさでも、文字が切れていないか確かめてね。"));
+    const img = el("img", "confirm-img"); img.src = url; img.alt = "完成した年賀状のプレビュー";
+    appEl.appendChild(img);
+    const summary = el("div", "schedule-box");
+    summary.appendChild(el("div", null, "ラジオネーム：" + E.name.trim()));
+    summary.appendChild(el("div", null, "賀正のことば：" + (E.greetText || "（なし）")));
+    if (E.epiText) summary.appendChild(el("div", null, "マブダチメモリー：" + E.epiText));
+    appEl.appendChild(summary);
+    const warn = el("div"); appEl.appendChild(warn);
+    const go = el("button", "btn primary", "この内容でポストに投函する"); go.type = "button";
+    go.addEventListener("click", () => submitCard(go, warn));
+    appEl.appendChild(go);
+    const back = el("button", "btn", "戻って直す"); back.type = "button";
+    back.addEventListener("click", () => makeView());
+    appEl.appendChild(back);
+    window.scrollTo(0, 0);
+  } catch {
+    errorView("完成イメージを作れなかったみたい。戻って、もう一度試してね。");
+  }
+}
+async function submitCard(btn, warn) {
+  if (!validateEditor()) return;
   btn.disabled = true; btn.textContent = "投函してるよ…";
   let receipt = null;
   try {
@@ -637,7 +722,7 @@ async function submitCard(btn, warn) {
     });
     doneView(receipt.receipt_code);
   } catch (e) {
-    btn.disabled = false; btn.textContent = "ポストに投函する";
+    btn.disabled = false; btn.textContent = "この内容でポストに投函する";
     if (receipt && receipt.receipt_code) {
       clear(warn);
       const box = el("div", "error-box",
@@ -989,6 +1074,8 @@ async function adminSettings(client, content, refreshAll) {
 
 /* ---------------- ルーティング ---------------- */
 async function route() {
+  if (floatingPreview) { floatingPreview.remove(); floatingPreview = null; }
+  if (window.__floatingObserver) { window.__floatingObserver.disconnect(); window.__floatingObserver = null; }
   const hash = location.hash || "#/";
   const name = hash.replace("#/", "").split("?")[0] || "home";
   tabbarEl.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.route === name));
