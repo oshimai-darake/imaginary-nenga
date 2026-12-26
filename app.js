@@ -301,12 +301,14 @@ function makeView() {
 
   const upField = el("div", "field");
   upField.appendChild(el("label", null, "イラスト"));
-  const upload = el("div", "upload");
+  const upload = el("label", "upload");
+  upload.htmlFor = "illustration-file";
   upload.appendChild(el("b", null, E.img ? "イラストを選び直す" : "イラストをアップロード"));
   upload.appendChild(el("p", "note", "自作のAI生成画像のみアップロードしてください"));
-  upload.appendChild(el("p", "small", "タップして画像を選ぶ"));
-  const file = el("input"); file.type = "file"; file.accept = "image/*"; file.hidden = true;
-  upload.addEventListener("click", () => file.click());
+  upload.appendChild(el("p", "small", "タップしてアルバムやファイルから画像を選ぶ"));
+  const file = el("input", "file-input");
+  file.type = "file"; file.id = "illustration-file";
+  file.accept = "image/*,.heic,.heif";
   file.addEventListener("change", async () => {
     const f = file.files && file.files[0];
     if (!f) return;

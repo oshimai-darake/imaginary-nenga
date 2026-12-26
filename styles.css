@@ -29,7 +29,8 @@ h1{font-size:24px;margin:8px 0}h2{font-size:18px;margin:22px 0 8px}
 .input,textarea.input,select.input{width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;padding:11px;font:inherit;font-size:15px;color:var(--ink)}
 textarea.input{min-height:76px;resize:vertical}
 .count{font-size:11px;color:var(--muted);text-align:right}
-.upload{border:2px dashed var(--red);border-radius:14px;background:#fff;padding:20px 14px;text-align:center;cursor:pointer}
+.upload{display:block;border:2px dashed var(--red);border-radius:14px;background:#fff;padding:20px 14px;text-align:center;cursor:pointer}
+.file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .upload b{font-size:16px}.upload .note{color:var(--red);font-weight:700;font-size:13px;line-height:1.65}
 .check{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.6;margin:14px 0}
 .check input{width:21px;height:21px;flex:none;margin-top:1px}
