@@ -638,15 +638,19 @@ async function submitCard(btn, warn) {
     await document.fonts.ready;
     const displayCanvas = await renderCard(600);
     const printCanvas = await renderCard(1181);
-    const displayBlob = await canvasBlob(displayCanvas, "image/webp", 0.82);
-    if (!displayBlob || displayBlob.type !== "image/webp") throw new Error("webp unsupported");
+    let displayBlob = await canvasBlob(displayCanvas, "image/webp", 0.82);
+    if (!displayBlob || displayBlob.type !== "image/webp") {
+      // SafariなどWebPで書き出せない環境ではJPEGで代用する
+      displayBlob = await canvasBlob(displayCanvas, "image/jpeg", 0.85);
+    }
+    if (!displayBlob || displayBlob.size > 2097152) throw new Error("display image failed");
     let printBlob = await canvasBlob(printCanvas, "image/jpeg", 0.9);
     if (printBlob && printBlob.size > 1900000) printBlob = await canvasBlob(printCanvas, "image/jpeg", 0.78);
     if (!printBlob || printBlob.size > 2097152) throw new Error("print too large");
 
     receipt = await rpc("mabudachi_reserve");
     const uid = currentUser.id, id = receipt.id;
-    const up1 = await sb.storage.from(BUCKET).upload(uid + "/" + id + "/display.webp", displayBlob, { contentType: "image/webp", upsert: false });
+    const up1 = await sb.storage.from(BUCKET).upload(uid + "/" + id + "/display.webp", displayBlob, { contentType: displayBlob.type, upsert: false });
     if (up1.error) throw up1.error;
     const up2 = await sb.storage.from(BUCKET).upload(uid + "/" + id + "/print.jpg", printBlob, { contentType: "image/jpeg", upsert: false });
     if (up2.error) throw up2.error;
