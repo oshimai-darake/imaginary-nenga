@@ -327,7 +327,7 @@ function makeView() {
     artwrap.appendChild(el("div", "artplaceholder", "イラスト"));
   }
   safe.appendChild(artwrap);
-  const texts = { to: "マブダチへ", greet: E.greetText, epi: E.epiText, from: E.name };
+  const texts = { greet: E.greetText, epi: E.epiText, from: E.name };
   Object.keys(texts).forEach((k) => {
     const n = el("div", "el " + k, texts[k]);
     n.dataset.el = k;
@@ -355,14 +355,7 @@ function makeView() {
   const smaller = el("button", null, "− 小さく"); smaller.type = "button";
   const bigger = el("button", null, "＋ 大きく"); bigger.type = "button";
   const reset = el("button", null, "位置リセット"); reset.type = "button";
-  const toDir = el("button", null, "宛名：" + (E.to.vertical ? "縦書き" : "横書き")); toDir.type = "button";
-  toDir.title = "宛名の縦書き・横書きを切り替える";
-  toDir.addEventListener("click", () => {
-    E.to.vertical = !E.to.vertical; E.moved.to = true;
-    toDir.textContent = "宛名：" + (E.to.vertical ? "縦書き" : "横書き");
-    applyEditor();
-  });
-  tool.appendChild(selName); tool.appendChild(smaller); tool.appendChild(bigger); tool.appendChild(toDir); tool.appendChild(reset);
+  tool.appendChild(selName); tool.appendChild(smaller); tool.appendChild(bigger); tool.appendChild(reset);
   appEl.appendChild(tool);
 
   const layoutLabel = el("div", "field"); layoutLabel.appendChild(el("label", null, "画像切り抜き（8種）"));
@@ -379,7 +372,7 @@ function makeView() {
     b.addEventListener("click", () => {
       E.layout = i; E.cropConfirmed = false;
       const rec = LAYOUT_TEXT[i];
-      ["to", "greet", "epi", "from"].forEach((k) => {
+      ["greet", "epi", "from"].forEach((k) => {
         if (!E.moved[k] && rec[k]) { E[k].x = rec[k][0]; E[k].y = rec[k][1]; }
       });
       makeView();
@@ -514,7 +507,7 @@ function makeView() {
       });
     }
     artwrap.style.outline = (E.sel === "art" || (E.img && !E.cropConfirmed)) ? "2px dashed #b7372f" : "none";
-    ["to", "greet", "epi", "from"].forEach((k) => {
+    ["greet", "epi", "from"].forEach((k) => {
       const n = safe.querySelector('[data-el="' + k + '"]');
       if (!n) return;
       n.style.left = E[k].x / SAFE.w * 100 + "%";
@@ -623,8 +616,8 @@ async function renderCard(outW) {
     ctx.drawImage(E.img, ax + (aw - dw) / 2 + E.art.x * k, ay + (ah - dh) / 2 + E.art.y * k, dw, dh);
     ctx.restore();
   }
-  const texts = { to: "マブダチへ", greet: E.greetText, epi: E.epiText, from: E.name };
-  for (const key of ["to", "greet", "epi", "from"]) {
+  const texts = { greet: E.greetText, epi: E.epiText, from: E.name };
+  for (const key of ["greet", "epi", "from"]) {
     const t = texts[key];
     if (!t) continue;
     const st = E[key], f = FONTS[st.font];
@@ -666,7 +659,7 @@ async function confirmView() {
   window.onbeforeunload = null;
   loadingView("完成イメージを作ってるよ…");
   try {
-    await Promise.all(["to", "greet", "epi", "from"].map((k) => loadFont(E[k].font)));
+    await Promise.all(["greet", "epi", "from"].map((k) => loadFont(E[k].font)));
     await document.fonts.ready;
     const canvas = await renderCard(600);
     const url = canvas.toDataURL("image/jpeg", 0.9);
@@ -697,7 +690,7 @@ async function submitCard(btn, warn) {
   btn.disabled = true; btn.textContent = "投函してるよ…";
   let receipt = null;
   try {
-    await Promise.all(["to", "greet", "epi", "from"].map((k2) => loadFont(E[k2].font)));
+    await Promise.all(["greet", "epi", "from"].map((k2) => loadFont(E[k2].font)));
     await document.fonts.ready;
     const displayCanvas = await renderCard(600);
     const printCanvas = await renderCard(1181);
