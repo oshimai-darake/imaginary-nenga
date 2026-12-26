@@ -392,6 +392,14 @@ function makeView() {
     applyEditor();
   });
   dirField.appendChild(dirBtn);
+  const dirAllBtn = el("button", "btn", "全部の文字をまとめて縦書き・横書き切替"); dirAllBtn.type = "button";
+  dirAllBtn.addEventListener("click", () => {
+    const toVertical = !["to", "greet", "epi", "from"].every((k) => E[k].vertical);
+    ["to", "greet", "epi", "from"].forEach((k) => { E[k].vertical = toVertical; E.moved[k] = true; });
+    toast(toVertical ? "全部の文字を縦書きにしたよ。" : "全部の文字を横書きにしたよ。");
+    applyEditor();
+  });
+  dirField.appendChild(dirAllBtn);
   appEl.appendChild(dirField);
 
   const fontField = el("div", "field"); fontField.appendChild(el("label", null, "フォント"));
