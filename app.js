@@ -253,10 +253,10 @@ function defaultEditor() {
   return {
     layout: 1, sel: "greet", img: null, imgUrl: "", cropConfirmed: false, moved: {},
     art: { x: 0, y: 0, s: 1 },
-    to: { x: 30, y: 980, s: 1, font: "gothic", color: "#8a6d4f" },
-    greet: { x: 30, y: 1020, s: 1, font: "mincho", color: "#8f2d26" },
-    epi: { x: 30, y: 1130, s: 1, font: "hand", color: "#3b2d28" },
-    from: { x: 560, y: 1300, s: 1, font: "gothic", color: "#8a6d4f" },
+    to: { x: 30, y: 980, s: 1, font: "gothic", color: "#8a6d4f", vertical: false },
+    greet: { x: 30, y: 1020, s: 1, font: "mincho", color: "#8f2d26", vertical: false },
+    epi: { x: 30, y: 1130, s: 1, font: "hand", color: "#3b2d28", vertical: false },
+    from: { x: 560, y: 1300, s: 1, font: "gothic", color: "#8a6d4f", vertical: false },
     greetText: "謹賀新年", epiText: "", name: "", declared: false,
   };
 }
@@ -383,6 +383,17 @@ function makeView() {
   appEl.appendChild(layoutLabel);
 
   // フォントと色（文字要素のみ）
+  const dirField = el("div", "field"); dirField.appendChild(el("label", null, "文字の向き"));
+  const dirBtn = el("button", "btn", "選択中の文字を縦書きにする"); dirBtn.type = "button"; dirBtn.id = "dir-btn";
+  dirBtn.addEventListener("click", () => {
+    if (E.sel === "art") { toast("先に文字を選んでね。"); return; }
+    E[E.sel].vertical = !E[E.sel].vertical;
+    E.moved[E.sel] = true;
+    applyEditor();
+  });
+  dirField.appendChild(dirBtn);
+  appEl.appendChild(dirField);
+
   const fontField = el("div", "field"); fontField.appendChild(el("label", null, "フォント"));
   const fonts = el("div", "fonts");
   Object.entries(FONTS).forEach(([k, f]) => {
@@ -499,9 +510,16 @@ function makeView() {
       n.style.fontSize = "calc(" + EL_BASE[k] * E[k].s + " * var(--u))";
       n.style.fontFamily = fontCss(E[k].font);
       n.style.color = E[k].color;
+      n.style.writingMode = E[k].vertical ? "vertical-rl" : "horizontal-tb";
+      n.style.textOrientation = E[k].vertical ? "upright" : "mixed";
+      n.style.whiteSpace = E[k].vertical ? "normal" : "nowrap";
+      n.style.maxHeight = E[k].vertical ? "72%" : "none";
       n.classList.toggle("sel", E.sel === k);
     });
     selName.textContent = "選択中：" + EL_NAMES[E.sel];
+    const db = document.getElementById("dir-btn");
+    if (db) db.textContent = E.sel === "art" ? "文字を選ぶと縦書きにできるよ"
+      : "「" + EL_NAMES[E.sel] + "」を" + (E[E.sel].vertical ? "横書き" : "縦書き") + "にする";
     document.querySelectorAll("[data-font]").forEach((b) => b.classList.toggle("on", E.sel !== "art" && E[E.sel].font === b.dataset.font));
     document.querySelectorAll("[data-color]").forEach((b) => b.classList.toggle("on", E.sel !== "art" && E[E.sel].color === b.dataset.color));
     if (syncPicker !== false && E.sel !== "art") free.value = E[E.sel].color;
@@ -634,7 +652,21 @@ async function renderCard(outW) {
     ctx.fillStyle = st.color;
     ctx.textBaseline = "top";
     const x = (SAFE.x + st.x) * k, y = (SAFE.y + st.y) * k;
-    if (key === "epi") {
+    if (st.vertical) {
+      // 縦書き：上から下へ、改行・折り返しは左の列へ
+      const maxChars = key === "epi" ? Math.max(4, Math.floor(900 * st.s / EL_BASE[key])) : Infinity;
+      let col = 0;
+      String(t).split("\n").forEach((para) => {
+        const chars = Array.from(para);
+        for (let i = 0; i < chars.length; i += maxChars) {
+          chars.slice(i, i + maxChars).forEach((ch, j) => {
+            ctx.fillText(ch, x - col * size * 1.5, y + j * size * 1.15);
+          });
+          col++;
+        }
+        if (!chars.length) col++;
+      });
+    } else if (key === "epi") {
       wrapText(ctx, t, 760 * st.s * k).forEach((line, i) => ctx.fillText(line, x, y + i * size * 1.5));
     } else {
       ctx.fillText(t, x, y);
