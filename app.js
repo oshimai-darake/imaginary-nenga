@@ -279,6 +279,8 @@ function makeView() {
   clear(appEl);
   appEl.appendChild(el("h1", null, "年賀状をつくる"));
   appEl.appendChild(el("p", "lead", "相手はマブダチ。存在しない思い出も、今年の約束も、自由に書いてね。"));
+  appEl.appendChild(el("div", "warn-box", "更新しないでね！下書きが消えちゃうよ！"));
+  window.onbeforeunload = () => (E.img || E.name || E.epiText ? "" : undefined);
 
   const upField = el("div", "field");
   upField.appendChild(el("label", null, "イラスト"));
@@ -655,6 +657,7 @@ function validateEditor() {
 }
 /* ---------------- 完成確認（投稿前） ---------------- */
 async function confirmView() {
+  window.onbeforeunload = null;
   if (floatingPreview) { floatingPreview.remove(); floatingPreview = null; }
   loadingView("完成イメージを作ってるよ…");
   try {
